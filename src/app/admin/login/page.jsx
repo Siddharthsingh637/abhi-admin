@@ -3,12 +3,14 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminFormInput } from "../../../components/admin/AdminFormInput";
+import { loginAdmin } from "../../../components/admin/api";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -18,16 +20,32 @@ export default function AdminLoginPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    setFieldErrors({});
+
+    const nextErrors = {};
+    if (!form.email?.trim()) nextErrors.email = "Email is required.";
+    if (!form.password?.trim()) nextErrors.password = "Password is required.";
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // Template-only: set a dummy token. Replace with real login API call.
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem("adminToken", "dummy-token");
+      const response = await loginAdmin({
+        email: form.email.trim(),
+        password: form.password,
+      });
+      if (typeof window !== "undefined" && response?.token) {
+        window.localStorage.setItem("adminToken", response.token);
+        if (response.admin?.email) {
+          window.localStorage.setItem("adminEmail", response.admin.email);
+        }
       }
       router.replace("/admin");
     } catch (e) {
-      setError("Failed to log in. Please try again.");
+      setError(e?.message || "Failed to log in. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -45,6 +63,7 @@ export default function AdminLoginPage() {
           type="email"
           value={form.email}
           onChange={handleChange}
+          error={fieldErrors.email}
         />
         <AdminFormInput
           label="Password"
@@ -52,6 +71,7 @@ export default function AdminLoginPage() {
           type="password"
           value={form.password}
           onChange={handleChange}
+          error={fieldErrors.password}
         />
         {error && (
           <p className="text-xs text-red-600 leading-snug">{error}</p>
@@ -69,4 +89,3 @@ export default function AdminLoginPage() {
     </div>
   );
 }
-

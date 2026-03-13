@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { logoutAdmin } from "./api";
 
 const links = [
   { href: "/admin", label: "Dashboard" },
@@ -17,9 +18,7 @@ export function AdminSidebar() {
   const [isOpen, setIsOpen] = useState(false);
 
   const handleLogout = () => {
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem("adminToken");
-    }
+    logoutAdmin();
     router.replace("/admin/login");
   };
 
@@ -107,4 +106,3 @@ export function AdminSidebar() {
     </>
   );
 }
-

@@ -1,23 +1,83 @@
 'use client';
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { AdminFormInput } from "../../../../components/admin/AdminFormInput";
+import { fetchModels, updateModel } from "../../../../components/admin/api";
 
-export default function EditModelPage({ params }) {
+export default function EditModelPage() {
   const router = useRouter();
-  const { id } = params;
+  const params = useParams();
+  const id = params?.id;
 
-  // Template-only: prefill with placeholder data.
   const [form, setForm] = useState({
-    name: "Model " + id,
-    slug: "model-" + id,
+    name: "",
+    slug: "",
     description: "",
-    price: "90000",
-    stock: "10",
+    priceRange: "",
+    trueRange: "",
+    speed: "",
+    stock: "",
     imageUrl: "",
-    featured: false,
+    colorsAvailable: "",
+    isFeatured: false,
   });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!id) {
+      setError("Missing model id in route.");
+      setLoaded(false);
+      setLoading(false);
+      return;
+    }
+    let mounted = true;
+    setLoading(true);
+    fetchModels()
+      .then((data) => {
+        if (!mounted) return;
+        const list = Array.isArray(data) ? data : [];
+        const match = list.find((item) => String(item.id) === String(id));
+        if (!match) {
+          setError("Model not found.");
+          setLoaded(false);
+          return;
+        }
+        setForm({
+          name: match.name || "",
+          slug: match.slug || "",
+          description: match.description || "",
+          priceRange: match.priceRange || "",
+          trueRange: match.trueRange || "",
+          speed: match.speed || "",
+          stock: match.stock ?? "",
+          imageUrl: match.imageUrl || "",
+          colorsAvailable: Array.isArray(match.colorsAvailable)
+            ? match.colorsAvailable.join(", ")
+            : "",
+          isFeatured: Boolean(match.isFeatured),
+        });
+        setError("");
+        setLoaded(true);
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setError(err?.message || "Failed to load model.");
+        setLoaded(false);
+      })
+      .finally(() => {
+        if (!mounted) return;
+        setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [id]);
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target;
@@ -27,11 +87,46 @@ export default function EditModelPage({ params }) {
     }));
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    // Template-only: no API call. Replace with PUT /api/admin/models/:id.
-    window.alert("Model updated (template only).");
-    router.push("/admin/models");
+    setError("");
+    setFieldErrors({});
+
+    const nextErrors = {};
+    if (!form.name.trim()) nextErrors.name = "Name is required.";
+    if (!form.slug.trim()) nextErrors.slug = "Slug is required.";
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    const payload = {
+      name: form.name.trim(),
+      slug: form.slug.trim(),
+      description: form.description?.trim() || undefined,
+      imageUrl: form.imageUrl?.trim() || undefined,
+      stock: Number.isNaN(Number(form.stock)) ? 0 : Number(form.stock),
+      priceRange: form.priceRange?.trim() || undefined,
+      trueRange: form.trueRange?.trim() || undefined,
+      speed: form.speed?.trim() || undefined,
+      colorsAvailable: form.colorsAvailable
+        ? form.colorsAvailable
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean)
+        : [],
+      isFeatured: Boolean(form.isFeatured),
+    };
+
+    setSaving(true);
+    try {
+      await updateModel(id, payload);
+      router.push("/admin/models");
+    } catch (err) {
+      setError(err?.message || "Failed to update model.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -39,18 +134,28 @@ export default function EditModelPage({ params }) {
       <h2 className="text-sm font-semibold text-gray-900 tracking-tight">
         Edit Scooter Model
       </h2>
-      <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
+      {loading ? (
+        <p className="text-sm text-gray-600">Loading model...</p>
+      ) : !loaded ? (
+        <div className="space-y-2">
+          <p className="text-sm text-gray-600">Unable to load this model.</p>
+          {error && <p className="text-xs text-red-600">{error}</p>}
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
         <AdminFormInput
           label="Name"
           name="name"
           value={form.name}
           onChange={handleChange}
+          error={fieldErrors.name}
         />
         <AdminFormInput
           label="Slug"
           name="slug"
           value={form.slug}
           onChange={handleChange}
+          error={fieldErrors.slug}
         />
         <AdminFormInput
           label="Description"
@@ -61,10 +166,15 @@ export default function EditModelPage({ params }) {
         />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <AdminFormInput
-            label="Price"
-            name="price"
-            type="number"
-            value={form.price}
+            label="Price Range"
+            name="priceRange"
+            value={form.priceRange}
+            onChange={handleChange}
+          />
+          <AdminFormInput
+            label="True Range"
+            name="trueRange"
+            value={form.trueRange}
             onChange={handleChange}
           />
           <AdminFormInput
@@ -74,7 +184,19 @@ export default function EditModelPage({ params }) {
             value={form.stock}
             onChange={handleChange}
           />
+          <AdminFormInput
+            label="Top Speed"
+            name="speed"
+            value={form.speed}
+            onChange={handleChange}
+          />
         </div>
+        <AdminFormInput
+          label="Colors Available (comma separated)"
+          name="colorsAvailable"
+          value={form.colorsAvailable}
+          onChange={handleChange}
+        />
         <AdminFormInput
           label="Image URL"
           name="imageUrl"
@@ -84,21 +206,23 @@ export default function EditModelPage({ params }) {
         />
         <AdminFormInput
           label="Featured"
-          name="featured"
+          name="isFeatured"
           type="checkbox"
-          checked={form.featured}
+          checked={form.isFeatured}
           onChange={handleChange}
         />
+        {error && <p className="text-xs text-red-600">{error}</p>}
         <div className="flex justify-end pt-2">
           <button
             type="submit"
-            className="admin-button px-4 py-2 border border-gray-900 bg-gray-900 text-white text-sm"
+            disabled={saving}
+            className="admin-button px-4 py-2 border border-gray-900 bg-gray-900 text-white text-sm disabled:bg-gray-500 disabled:border-gray-500"
           >
-            Save Changes
+            {saving ? "Saving..." : "Save Changes"}
           </button>
         </div>
-      </form>
+        </form>
+      )}
     </div>
   );
 }
-

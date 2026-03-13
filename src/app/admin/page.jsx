@@ -1,42 +1,69 @@
 'use client';
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { AdminCard } from "../../components/admin/AdminCard";
+import {
+  fetchModels,
+  fetchServiceBookings,
+  fetchSubDealerLeads,
+} from "../../components/admin/api";
 
 export default function AdminDashboardPage() {
-  // Template-only values; replace with real data from APIs later.
-  const summary = {
+  const [summary, setSummary] = useState({
     totalScooters: 0,
     totalServiceBookings: 0,
     totalSubDealerLeads: 0,
-    lowStockCount: 0,
-  };
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    Promise.all([fetchModels(), fetchServiceBookings(), fetchSubDealerLeads()])
+      .then(([models, bookings, leads]) => {
+        if (!mounted) return;
+        setSummary({
+          totalScooters: Array.isArray(models) ? models.length : 0,
+          totalServiceBookings: Array.isArray(bookings) ? bookings.length : 0,
+          totalSubDealerLeads: Array.isArray(leads) ? leads.length : 0,
+        });
+        setError("");
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setError(err?.message || "Failed to load dashboard summary.");
+      })
+      .finally(() => {
+        if (!mounted) return;
+        setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <div className="space-y-6">
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         <AdminCard
           title="Total Scooters"
-          value={summary.totalScooters}
+          value={loading ? "..." : summary.totalScooters}
           description="Total number of scooter models."
         />
         <AdminCard
           title="Total Service Bookings"
-          value={summary.totalServiceBookings}
+          value={loading ? "..." : summary.totalServiceBookings}
           description="All service booking requests."
         />
         <AdminCard
           title="Total Sub-Dealer Leads"
-          value={summary.totalSubDealerLeads}
+          value={loading ? "..." : summary.totalSubDealerLeads}
           description="Leads submitted by potential sub-dealers."
-        />
-        <AdminCard
-          title="Low Stock Count"
-          value={summary.lowStockCount}
-          description="Models with stock below threshold."
         />
       </section>
     </div>
   );
 }
-

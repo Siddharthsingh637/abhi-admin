@@ -16,6 +16,14 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Environment Variables
+
+- `NEXT_PUBLIC_API_BASE_URL`: Base URL for the backend API (set in `.env.local`).
+  - The client also reads `API_BASE_URL` at build time if set, but `NEXT_PUBLIC_API_BASE_URL` is recommended for browser access.
+  - All admin-panel requests are sent to `NEXT_PUBLIC_API_BASE_URL` + `/api/...`.
+  - The backend currently allows CORS for `http://localhost:3000`, `https://abhilashit.in`, and `https://www.abhilashit.in`.
+  - If you run the admin panel on a different origin, update backend CORS or use a proxy.
+
 You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

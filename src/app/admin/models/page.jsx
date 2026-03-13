@@ -1,47 +1,91 @@
 'use client';
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminTable } from "../../../components/admin/AdminTable";
-
-// Template-only static data; replace with real API data later.
-const initialModels = [
-  {
-    id: "1",
-    name: "Model X1",
-    slug: "model-x1",
-    price: 95000,
-    stock: 12,
-    featured: true,
-  },
-  {
-    id: "2",
-    name: "Model S2",
-    slug: "model-s2",
-    price: 85000,
-    stock: 4,
-    featured: false,
-  },
-];
+import { deleteModel, fetchModels } from "../../../components/admin/api";
 
 export default function ModelsListPage() {
-  const [models] = useState(initialModels);
+  const [models, setModels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
+
+  const formatDate = (value) => {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    fetchModels()
+      .then((data) => {
+        if (!mounted) return;
+        setModels(Array.isArray(data) ? data : []);
+        setError("");
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setError(err?.message || "Failed to load models.");
+      })
+      .finally(() => {
+        if (!mounted) return;
+        setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const columns = [
     { key: "name", header: "Name" },
     { key: "slug", header: "Slug" },
     {
-      key: "price",
-      header: "Price",
-      render: (row) => `₹${row.price.toLocaleString("en-IN")}`,
+      key: "priceRange",
+      header: "Price Range",
+      render: (row) => row.priceRange || "-",
     },
     { key: "stock", header: "Stock" },
     {
-      key: "featured",
+      key: "isFeatured",
       header: "Featured",
-      render: (row) => (row.featured ? "Yes" : "No"),
+      render: (row) => (row.isFeatured ? "Yes" : "No"),
+    },
+    {
+      key: "salesCount",
+      header: "Sales",
+      render: (row) => (row.salesCount ?? 0),
+    },
+    {
+      key: "createdAt",
+      header: "Created",
+      render: (row) => formatDate(row.createdAt),
     },
   ];
+
+  const handleDelete = async (id) => {
+    const confirmed = window.confirm("Delete this model?");
+    if (!confirmed) return;
+    setDeletingId(id);
+    const prev = models;
+    setModels((items) => items.filter((item) => item.id !== id));
+    try {
+      await deleteModel(id);
+    } catch (err) {
+      setModels(prev);
+      setError(err?.message || "Failed to delete model.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -56,9 +100,12 @@ export default function ModelsListPage() {
           Add Model
         </Link>
       </div>
+      {error && <p className="text-xs text-red-600">{error}</p>}
       <AdminTable
         columns={columns}
         data={models}
+        loading={loading}
+        emptyMessage="No models found."
         getRowId={(row) => row.id}
         renderActions={(row) => (
           <div className="flex justify-end gap-2">
@@ -71,9 +118,10 @@ export default function ModelsListPage() {
             <button
               type="button"
               className="px-2 py-1 border border-gray-300 text-xs text-red-700 admin-button"
-              onClick={() => window.alert("Delete action (template only).")}
+              onClick={() => handleDelete(row.id)}
+              disabled={deletingId === row.id}
             >
-              Delete
+              {deletingId === row.id ? "Deleting..." : "Delete"}
             </button>
           </div>
         )}
@@ -81,4 +129,3 @@ export default function ModelsListPage() {
     </div>
   );
 }
-
