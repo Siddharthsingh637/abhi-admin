@@ -7,15 +7,18 @@ import {
   deleteSubDealerLead,
   fetchSubDealerLeads,
 } from "../../../components/admin/api";
+import { useIsClient } from "../../../components/admin/useIsClient";
 
 export default function SubDealersPage() {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
+  const isClient = useIsClient();
 
   const formatDate = (value) => {
     if (!value) return "-";
+    if (!isClient) return "-";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
     return date.toLocaleDateString("en-IN", {
